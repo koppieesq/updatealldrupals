@@ -1,6 +1,29 @@
-path_to_root: /var/www/d10/kands-d10
-commands:
-  - 'cr'
-  - 'updb -y'
+# Defaults. Under Prometheus, override any of these per host in
+# <prometheus>/update-drupals.yml (same keys; top-level keys replace these).
+
+# Where Prometheus is checked out. Ignored when run by `prm update-drupals`,
+# which passes its own location in $PRM_ROOT.
+prometheus_root: /opt/prometheus
+
+# Which prm site types count as Drupal.
+site_types:
+  - drupal
+  - headless
+
+# Arguments for `prm <site> composer`.
+composer_args: 'install --no-dev --no-interaction'
+
+# Subdirectories of each site's uploads dir to wipe and recreate before the
+# deploy (aggregated CSS/JS and the compiled-Twig cache). Set to [] to skip.
+clear_file_dirs:
+  - php
+  - css
+  - js
+
+# Then `prm <site> deploy` runs: the site's DEPLOY_COMMAND (normally
+# `drush deploy`: updatedb, config:import, cache:rebuild), recreating the
+# containers and restarting php. Change DEPLOY_COMMAND in the site's site.env.
+
+# Drush commands to run after the deploy, in order, via `prm <site> drush ...`.
+drush_after_deploy:
   - 'state:set system.maintenance_mode 0 --input-format=integer'
-  - 'cr'

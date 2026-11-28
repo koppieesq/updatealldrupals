@@ -3,8 +3,9 @@
     "description": "Update script that automatically runs against all your Drupal sites",
     "type": "project",
     "require": {
-        "consolidation/robo": "^4.0",
-        "ext-json": "*"
+        "consolidation/robo": "^5.0",
+        "ext-json": "*",
+        "symfony/yaml": "^6.0 || ^7.0"
     },
     "license": "GPL3",
     "authors": [

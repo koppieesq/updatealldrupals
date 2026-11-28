@@ -1,41 +1,70 @@
 # updatealldrupals
 
-A Robo script to automate updates for all sites in a Drupal multisite installation.
+A Robo script that updates every Drupal site hosted in a
+[Prometheus](https://github.com/koppieesq/prometheus) (`prm`) installation.
 
-## Features
+It's a dependency of Prometheus: you normally don't install it yourself, you run
 
-- Runs `composer install` to ensure dependencies are up to date.
-- Executes several basic Drush commands for every site in the multisite.
+```bash
+bin/prm update-drupals
+```
 
-## Requirements
+Prometheus installs this package with Composer into its `prm/cli` image and runs it in a
+container, so the VPS needs only Docker, no PHP. The image is built the first time and rebuilt by
+`prm update`.
 
-- PHP (compatible with Robo and Drupal)
-- Composer
-- Drush
-- Robo
+## What it does
 
-## Usage
+It finds the Drupal sites under `<prometheus>/sites/` (any site whose `site.env` has
+`APP_TYPE=drupal` or `headless`). Then, for each one:
 
-1. Clone or download this repository.  (You can install this anywhere you like, but keep it out of the webroot.)
-2. Install dependencies:
-   ```bash
-   composer install
-   ```
-3. Run the Robo task to update all sites:
-   ```bash
-   vendor/bin/robo updateme
-   ```
+1. `prm <site> composer install --no-dev --no-interaction`
+2. Empties and recreates `php/`, `css/` and `js/` in the site's uploads directory. This runs in the
+   site's tools container as `www-data`, so it needs no `sudo`.
+3. `prm <site> deploy`: the site's `DEPLOY_COMMAND` (normally `drush deploy`: updatedb,
+   config:import, cache:rebuild), then it recreates the containers and restarts php so opcache
+   drops the old code
+4. The Drush commands in `drush_after_deploy` (by default, maintenance mode off)
 
-This will:
-- Install/update Composer dependencies.
-- Run `drush updb -y` for each site, to run database updates.
-- Run `drush cr` for each site, to clear the cache.
+If a step fails, the script skips the rest of that site, moves on to the next one, lists the
+failed sites at the end and exits non-zero.
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `--site=alpha,beta` | Only these sites |
+| `--skip=gamma` | Every Drupal site except these |
+| `--no-composer` | Skip `composer install` |
+| `--dry-run` | Print the `prm` commands without running them |
+| `--prm=/path/to/prometheus` | Only when run outside Prometheus (see below) |
+
+For example, `bin/prm update-drupals --site=alpha --dry-run`.
 
 ## Configuration
 
-- Ensure your multisite structure is set up according to Drupal standards.
-- Edit `robo.yml` or `RoboFile.php` if you need to customize site discovery or deployment steps.
-- **Easy Mode:** Add a flag to the command line: `vendor/bin/robo updateme --path=/path/to/multisite`
+The defaults are in `robo.yml`. To override them on one host, put `update-drupals.yml` at the top
+of the Prometheus checkout, using the same keys. Prometheus's `.gitignore` already excludes that
+file. For example:
+
+```yaml
+clear_file_dirs: []
+drush_after_deploy:
+  - 'state:set system.maintenance_mode 0 --input-format=integer'
+  - 'cr'
+```
+
+The script doesn't pull new code. If a site's code is a git clone, `git pull` in
+`sites/<name>/app` first.
+
+## Running it without Prometheus's container
+
+On a machine with PHP 8.2+ and Composer, and a user that can run `bin/prm` (in the `docker` group):
+
+```bash
+composer install
+vendor/bin/robo updateme --prm=/opt/prometheus
+```
 
 ## License
 
