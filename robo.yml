@@ -1,6 +1,28 @@
-path_to_root: /var/www/d10/kands-d10
+# Where Prometheus is checked out on the VPS (the directory holding bin/prm and sites/).
+prometheus_root: /opt/prometheus
+
+# Which prm site types count as Drupal.
+site_types:
+  - drupal
+  - headless
+
+# Arguments for `prm <site> composer`. Remove or comment out to use the default.
+composer_args: 'install --no-dev --no-interaction'
+
+# Subdirectories of each site's uploads dir to wipe and recreate (aggregated
+# CSS/JS and the compiled-Twig cache). Set to [] to skip.
+clear_file_dirs:
+  - php
+  - css
+  - js
+
+# Drush commands, run in order via `prm <site> drush ...`.
 commands:
   - 'cr'
   - 'updb -y'
   - 'state:set system.maintenance_mode 0 --input-format=integer'
   - 'cr'
+
+# Restart php-fpm at the end so opcache picks up new code (prm sites run with
+# PHP_OPCACHE_VALIDATE=0 by default).
+restart_php: true
