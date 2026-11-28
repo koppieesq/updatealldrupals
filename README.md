@@ -21,10 +21,12 @@ It finds the Drupal sites under `<prometheus>/sites/` (any site whose `site.env`
 1. `prm <site> composer install --no-dev --no-interaction`
 2. Empties and recreates `php/`, `css/` and `js/` in the site's uploads directory. This runs in the
    site's tools container as `www-data`, so it needs no `sudo`.
-3. `prm <site> deploy`: the site's `DEPLOY_COMMAND` (normally `drush deploy`: updatedb,
-   config:import, cache:rebuild), then it recreates the containers and restarts php so opcache
-   drops the old code
-4. The Drush commands in `drush_after_deploy` (by default, maintenance mode off)
+3. The Drush commands in `drush_commands`, in order. By default `drush updb -y`, then `drush cr`
+4. `prm <site> restart php`, so opcache drops the old code
+
+It doesn't run `prm <site> deploy` or `drush deploy`, because those include `config:import`.
+Importing config on every site unattended can wipe a site's config if its sync directory is empty or
+stale. When a site has config to import, run `bin/prm <site> drush cim` yourself.
 
 If a step fails, the script skips the rest of that site, moves on to the next one, lists the
 failed sites at the end and exits non-zero.
@@ -49,7 +51,8 @@ file. For example:
 
 ```yaml
 clear_file_dirs: []
-drush_after_deploy:
+drush_commands:
+  - 'updb -y'
   - 'state:set system.maintenance_mode 0 --input-format=integer'
   - 'cr'
 ```

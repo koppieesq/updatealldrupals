@@ -20,10 +20,9 @@ clear_file_dirs:
   - css
   - js
 
-# Then `prm <site> deploy` runs: the site's DEPLOY_COMMAND (normally
-# `drush deploy`: updatedb, config:import, cache:rebuild), recreating the
-# containers and restarting php. Change DEPLOY_COMMAND in the site's site.env.
-
-# Drush commands to run after the deploy, in order, via `prm <site> drush ...`.
-drush_after_deploy:
-  - 'state:set system.maintenance_mode 0 --input-format=integer'
+# Drush commands, in order, via `prm <site> drush ...`. Then php restarts so
+# opcache drops the old code. No config:import (`drush deploy` / `cim`): run
+# that yourself, per site, when a site has config to import.
+drush_commands:
+  - 'updb -y'
+  - 'cr'

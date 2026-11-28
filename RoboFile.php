@@ -8,9 +8,10 @@
  *
  * Each site is its own Docker stack, so everything goes through
  * `bin/prm <site> ...`. Per site: composer install, clear the aggregated
- * CSS/JS and Twig caches in the uploads dir, `prm <site> deploy` (the site's
- * DEPLOY_COMMAND, normally `drush deploy`, then recreate containers and
- * restart php), then any extra drush commands.
+ * CSS/JS and Twig caches in the uploads dir, the drush_commands (by default
+ * `updb -y` and `cr`), then restart php so opcache drops the old code.
+ * Deliberately not `prm <site> deploy`: its `drush deploy` runs config:import,
+ * which isn't safe to do unattended on every site.
  *
  * Settings: robo.yml (defaults), overridden by <prometheus>/update-drupals.yml
  * if it exists.
@@ -61,7 +62,10 @@ class RoboFile extends Tasks implements ConfigAwareInterface
     $types = $config['site_types'] ?? ['drupal', 'headless'];
     $composerArgs = $config['composer_args'] ?? 'install --no-dev --no-interaction';
     $clearDirs = $config['clear_file_dirs'] ?? ['php', 'css', 'js'];
-    $afterDeploy = $config['drush_after_deploy'] ?? [];
+    $drushCommands = $config['drush_commands'] ?? ['updb -y', 'cr'];
+    if (isset($config['drush_after_deploy'])) {
+      $io->warning("drush_after_deploy is no longer read: there's no deploy step now. List every drush command in drush_commands.");
+    }
     $dryRun = (bool) $opts['dry-run'];
 
     $sites = $this->discoverSites(getenv('PRM_SITES_DIR') ?: $root . '/sites', $types);
@@ -100,13 +104,13 @@ class RoboFile extends Tasks implements ConfigAwareInterface
         $steps[] = ['clear file cache', 'compose run --rm --no-deps -T tools sh -c ' . escapeshellarg($script)];
       }
 
-      // DEPLOY_COMMAND (drush deploy: updatedb, config:import, cache:rebuild),
-      // then recreate the containers and restart php so opcache drops the old code.
-      $steps[] = ['deploy', 'deploy'];
-
-      foreach ($afterDeploy as $cmd) {
+      foreach ($drushCommands as $cmd) {
         $steps[] = ["drush $cmd", "drush $cmd"];
       }
+
+      // Last, so php starts on the new code and the cache drush just rebuilt
+      // (with PHP_OPCACHE_VALIDATE=0 it would otherwise keep serving the old code).
+      $steps[] = ['restart php', 'restart php'];
 
       foreach ($steps as [$label, $args]) {
         $line = escapeshellarg($prm) . ' ' . escapeshellarg($site) . ' ' . $args;
