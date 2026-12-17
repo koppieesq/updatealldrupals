@@ -12,8 +12,10 @@ site_types:
 
 # Arguments for `prm <site> composer`. By default, the newest Drupal core (and
 # what it needs) that each site's composer.json allows: that's how security
-# releases land. This changes the site's composer.lock in place; in a git clone,
-# commit it or `git checkout composer.lock` before the next pull.
+# releases land. An exact core pin ("11.4.12") is first loosened to "~11.4.12"
+# (only when these args start with `update`). This changes the site's
+# composer.lock, and composer.json if a pin was loosened, in place; in a git
+# clone, commit them or check them out again before the next pull.
 # 'install --no-dev --no-interaction' installs what the lock pins instead.
 composer_args: "update drupal/core 'drupal/core-*' --with-all-dependencies --no-dev --no-interaction"
 

@@ -8,7 +8,8 @@
  *
  * Each site is its own Docker stack, so everything goes through
  * `bin/prm <site> ...`. Per site: composer update of Drupal core (within
- * composer.json's constraints, so security releases land), clear the aggregated
+ * composer.json's constraints, so security releases land; an exact pin such
+ * as "11.4.12" is first loosened to "~11.4.12"), clear the aggregated
  * CSS/JS and Twig caches in the uploads dir, the drush_commands (by default
  * `updb -y` and `cr`), then restart php so opcache drops the old code.
  * Deliberately not `prm <site> deploy`: its `drush deploy` runs config:import,
@@ -101,6 +102,19 @@ class RoboFile extends Tasks implements ConfigAwareInterface
       $steps = [];
 
       if (!$opts['no-composer']) {
+        // An exact core pin (`"drupal/core-recommended": "11.4.12"`) leaves
+        // `composer update` nothing to update to, and composer refuses the
+        // pinned version itself once it has a security advisory.
+        if (preg_match('/^\s*update\b/', $composerArgs)) {
+          foreach ($this->exactCorePins($env) as $section => $pins) {
+            $args = implode(' ', array_map(
+              fn($name, $version) => escapeshellarg("$name:~$version"),
+              array_keys($pins), $pins,
+            ));
+            $dev = $section === 'require-dev' ? ' --dev' : '';
+            $steps[] = ["loosen exact core pins ($section)", "composer require$dev --no-update --no-interaction $args"];
+          }
+        }
         $steps[] = ['composer', "composer $composerArgs"];
       }
 
@@ -143,6 +157,34 @@ class RoboFile extends Tasks implements ConfigAwareInterface
     }
     $io->success('All done!  Pat yourself on the back for a job well done.');
     return 0;
+  }
+
+  /**
+   * Drupal core packages the site's composer.json pins to one exact version.
+   *
+   * @return array
+   *   ['require' => [name => '11.4.12', ...], 'require-dev' => [...]], only
+   *   the sections that have one. Each becomes ~11.4.12: newer patch releases
+   *   of the same minor (where security releases land), never a new minor.
+   */
+  private function exactCorePins(array $env): array {
+    $project = trim($env['PROJECT_DIR'] ?? '.', '/');
+    $file = rtrim($env['SITE_DIR'] ?? '', '/') . '/app' . ($project === '' || $project === '.' ? '' : "/$project") . '/composer.json';
+    $json = is_file($file) ? json_decode((string) file_get_contents($file), TRUE) : NULL;
+    if (!is_array($json)) {
+      return [];
+    }
+    $pins = [];
+    foreach (['require', 'require-dev'] as $section) {
+      foreach ($json[$section] ?? [] as $name => $constraint) {
+        if (preg_match('#^drupal/core(-[a-z0-9-]+)?$#', $name)
+          && is_string($constraint)
+          && preg_match('/^(?:==?)?v?(\d+\.\d+\.\d+)$/', trim($constraint), $m)) {
+          $pins[$section][$name] = $m[1];
+        }
+      }
+    }
+    return $pins;
   }
 
   /**
