@@ -10,8 +10,12 @@ site_types:
   - drupal
   - headless
 
-# Arguments for `prm <site> composer`.
-composer_args: 'install --no-dev --no-interaction'
+# Arguments for `prm <site> composer`. By default, the newest Drupal core (and
+# what it needs) that each site's composer.json allows: that's how security
+# releases land. This changes the site's composer.lock in place; in a git clone,
+# commit it or `git checkout composer.lock` before the next pull.
+# 'install --no-dev --no-interaction' installs what the lock pins instead.
+composer_args: "update drupal/core 'drupal/core-*' --with-all-dependencies --no-dev --no-interaction"
 
 # Subdirectories of each site's uploads dir to wipe and recreate before the
 # deploy (aggregated CSS/JS and the compiled-Twig cache). Set to [] to skip.

@@ -18,7 +18,12 @@ container, so the VPS needs only Docker, no PHP. The image is built the first ti
 It finds the Drupal sites under `<prometheus>/sites/` (any site whose `site.env` has
 `APP_TYPE=drupal` or `headless`). Then, for each one:
 
-1. `prm <site> composer install --no-dev --no-interaction`
+1. `prm <site> composer update drupal/core 'drupal/core-*' --with-all-dependencies --no-dev --no-interaction`:
+   the newest Drupal core, and whatever it needs, that the site's `composer.json` allows. That's
+   how Drupal security releases get installed. A move to a new minor or major version only happens
+   if the constraint allows it. This rewrites the site's `composer.lock` on the server. If the
+   site's code is a git clone, commit that lock or discard it (`git checkout composer.lock`) before
+   the next `git pull`.
 2. Empties and recreates `php/`, `css/` and `js/` in the site's uploads directory. This runs in the
    site's tools container as `www-data`, so it needs no `sudo`.
 3. The Drush commands in `drush_commands`, in order. By default `drush updb -y`, then `drush cr`
@@ -37,7 +42,7 @@ failed sites at the end and exits non-zero.
 |---|---|
 | `--site=alpha,beta` | Only these sites |
 | `--skip=gamma` | Every Drupal site except these |
-| `--no-composer` | Skip `composer install` |
+| `--no-composer` | Skip the composer step |
 | `--dry-run` | Print the `prm` commands without running them |
 | `--prm=/path/to/prometheus` | Only when run outside Prometheus (see below) |
 
@@ -50,6 +55,7 @@ of the Prometheus checkout, using the same keys. Prometheus's `.gitignore` alrea
 file. For example:
 
 ```yaml
+composer_args: 'install --no-dev --no-interaction'   # install what each lock pins; don't update core
 clear_file_dirs: []
 drush_commands:
   - 'updb -y'

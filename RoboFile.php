@@ -7,7 +7,8 @@
  * directly on a host that has PHP: `vendor/bin/robo updateme --prm=<dir>`.
  *
  * Each site is its own Docker stack, so everything goes through
- * `bin/prm <site> ...`. Per site: composer install, clear the aggregated
+ * `bin/prm <site> ...`. Per site: composer update of Drupal core (within
+ * composer.json's constraints, so security releases land), clear the aggregated
  * CSS/JS and Twig caches in the uploads dir, the drush_commands (by default
  * `updb -y` and `cr`), then restart php so opcache drops the old code.
  * Deliberately not `prm <site> deploy`: its `drush deploy` runs config:import,
@@ -30,12 +31,20 @@ class RoboFile extends Tasks implements ConfigAwareInterface
   use ConfigAwareTrait;
 
   /**
+   * The default composer step: newest Drupal core its composer.json allows.
+   *
+   * `drupal/core` too, because `drupal/core-*` doesn't match a site that
+   * requires core directly. Quoted: this line goes through a shell.
+   */
+  private const COMPOSER_ARGS = "update drupal/core 'drupal/core-*' --with-all-dependencies --no-dev --no-interaction";
+
+  /**
    * Update all Drupal sites in a Prometheus installation.
    *
    * @option prm Path to the Prometheus checkout (overrides $PRM_ROOT and prometheus_root).
    * @option site Only these sites (comma-separated prm site names); every drupal/headless site if omitted.
    * @option skip Leave these sites out (comma-separated).
-   * @option no-composer Skip `composer install`.
+   * @option no-composer Skip the composer step (by default, updating Drupal core).
    * @option dry-run Print the commands without running them.
    */
   public function updateme($opts = [
@@ -60,7 +69,7 @@ class RoboFile extends Tasks implements ConfigAwareInterface
     }
 
     $types = $config['site_types'] ?? ['drupal', 'headless'];
-    $composerArgs = $config['composer_args'] ?? 'install --no-dev --no-interaction';
+    $composerArgs = $config['composer_args'] ?? self::COMPOSER_ARGS;
     $clearDirs = $config['clear_file_dirs'] ?? ['php', 'css', 'js'];
     $drushCommands = $config['drush_commands'] ?? ['updb -y', 'cr'];
     if (isset($config['drush_after_deploy'])) {
