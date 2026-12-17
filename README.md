@@ -30,7 +30,9 @@ It finds the Drupal sites under `<prometheus>/sites/` (any site whose `site.env`
    server. If the site's code is a git clone, commit them or discard them
    (`git checkout composer.json composer.lock`) before the next `git pull`.
 2. Empties and recreates `php/`, `css/` and `js/` in the site's uploads directory. This runs in the
-   site's tools container as `www-data`, so it needs no `sudo`.
+   site's tools container as root, so it needs no `sudo` on the host, and it also clears files that
+   `www-data` can't delete (for example ones a migration copied in as another user). The recreated
+   directories belong to `www-data` again, as php-fpm needs.
 3. The Drush commands in `drush_commands`, in order. By default `drush updb -y`, then `drush cr`
 4. `prm <site> restart php`, so opcache drops the old code
 

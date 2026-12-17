@@ -120,11 +120,14 @@ class RoboFile extends Tasks implements ConfigAwareInterface
 
       if ($clearDirs) {
         // The uploads dir is mounted at /var/www/html/<FILES_PATH> in the
-        // tools container, which runs as www-data (the owner of the uploads).
+        // tools container. As root (-u 0): files in these caches that belong
+        // to another user (a migrated site's, or root's) would stop www-data
+        // deleting them, and the site would never reach updb. Then the
+        // recreated dirs go back to www-data, which php-fpm writes them as.
         $filesDir = '/var/www/html/' . trim($env['FILES_PATH'] ?? 'web/sites/default/files', '/');
         $dirs = implode(' ', array_map('escapeshellarg', $clearDirs));
-        $script = 'cd ' . escapeshellarg($filesDir) . " && rm -rf $dirs && mkdir -p $dirs";
-        $steps[] = ['clear file cache', 'compose run --rm --no-deps -T tools sh -c ' . escapeshellarg($script)];
+        $script = 'cd ' . escapeshellarg($filesDir) . " && rm -rf $dirs && mkdir -p $dirs && chown www-data:www-data $dirs";
+        $steps[] = ['clear file cache', 'compose run --rm --no-deps -T -u 0 tools sh -c ' . escapeshellarg($script)];
       }
 
       foreach ($drushCommands as $cmd) {
